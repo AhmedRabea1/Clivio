@@ -1115,6 +1115,7 @@ def api_reservation_prescription(request, pk):
 
     # ── Create or update invoice (one per reservation) ───────────────────────
     invoice_status = Invoice.Status.FREE if total == Decimal('0') else Invoice.Status.PENDING
+    previous_status = Invoice.objects.filter(reservation=reservation).values_list('status', flat=True).first()
     invoice, _ = Invoice.objects.update_or_create(
         reservation=reservation,
         defaults={
@@ -1125,6 +1126,12 @@ def api_reservation_prescription(request, pk):
             'paid_amount': Decimal('0'),
         },
     )
+
+    # ── Free invoices never go through api_invoice_pay, so deduct inventory here ──
+    # instead, but only the first time this invoice becomes free (re-saving the
+    # same finished reservation must not deduct stock twice).
+    if invoice_status == Invoice.Status.FREE and previous_status != Invoice.Status.FREE:
+        _run_inventory_decrement(reservation.id)
 
     # ── Fetch clinic config ───────────────────────────────────────────────────
     # ── Generate & upload prescription PDF (only if medicines provided) ───────
