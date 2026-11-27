@@ -7,7 +7,7 @@ from django.template.loader import render_to_string
 
 logger = logging.getLogger(__name__)
 
-CLINIC_NAME = 'REVE Dermatology & Aesthetics'
+CLINIC_NAME = 'Dr Wael Kandeel'
 
 
 def send_online_consultation_email(patient_email, patient_name, doctor_name,
