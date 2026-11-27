@@ -70,6 +70,7 @@ class Reservation(models.Model):
     status           = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
     arrival_date     = models.DateTimeField(null=True, blank=True)
     is_examination   = models.BooleanField(default=False)
+    is_online        = models.BooleanField(default=False)
     discount         = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     general_services      = models.ManyToManyField(
         'accounts.GeneralService', blank=True, related_name='reservations'

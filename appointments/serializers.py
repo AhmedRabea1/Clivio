@@ -114,7 +114,7 @@ class ReservationSerializer(serializers.ModelSerializer):
         fields = (
             'id', 'patient_id', 'patient_name', 'patient_mobile', 'branch_name',
             'doctor_id', 'doctor_name', 'appointment_number', 'date_of_visit', 'slot', 'status',
-            'arrival_date', 'must_pay', 'created_at',
+            'arrival_date', 'must_pay', 'is_online', 'created_at',
         )
 
     def get_appointment_number(self, obj):
@@ -184,6 +184,8 @@ class ReservationCreateSerializer(serializers.Serializer):
     doctor_id     = serializers.IntegerField(required=False, allow_null=True, default=None)
     date_of_visit = serializers.DateField()
     slot          = serializers.TimeField(required=False, allow_null=True, default=None)
+    is_online     = serializers.BooleanField(required=False, default=False)
+    patient_email = serializers.EmailField(required=False, allow_blank=True, default='')
 
     def validate_patient_id(self, value):
         if not Patient.objects.filter(pk=value).exists():
@@ -204,6 +206,16 @@ class ReservationCreateSerializer(serializers.Serializer):
             raise serializers.ValidationError('Invalid or inactive doctor.')
         return value
 
+    def validate(self, attrs):
+        if attrs.get('is_online'):
+            if not attrs.get('doctor_id'):
+                raise serializers.ValidationError({'doctor_id': 'Required for online appointments.'})
+            if not attrs.get('slot'):
+                raise serializers.ValidationError({'slot': 'Required for online appointments.'})
+            if not attrs.get('patient_email'):
+                raise serializers.ValidationError({'patient_email': 'Required for online appointments.'})
+        return attrs
+
     def save(self):
         from branches.models import Branch
         from accounts.models import Doctor
@@ -214,6 +226,7 @@ class ReservationCreateSerializer(serializers.Serializer):
             doctor=Doctor.objects.filter(user__pk=data.get('doctor_id')).first() if data.get('doctor_id') else None,
             date_of_visit=data['date_of_visit'],
             slot=data.get('slot'),
+            is_online=data.get('is_online', False),
         )
 
 
@@ -231,6 +244,8 @@ class PublicReservationCreateSerializer(serializers.Serializer):
     doctor_id     = serializers.IntegerField(required=False, allow_null=True, default=None)
     date_of_visit = serializers.DateField()
     slot          = serializers.TimeField(required=False, allow_null=True, default=None)
+    is_online     = serializers.BooleanField(required=False, default=False)
+    patient_email = serializers.EmailField(required=False, allow_blank=True, default='')
 
     def validate(self, attrs):
         from branches.models import Branch
@@ -242,6 +257,14 @@ class PublicReservationCreateSerializer(serializers.Serializer):
         if attrs.get('doctor_id'):
             if not Doctor.objects.filter(user__pk=attrs['doctor_id'], user__is_active=True).exists():
                 raise serializers.ValidationError({'doctor_id': 'Invalid or inactive doctor.'})
+
+        if attrs.get('is_online'):
+            if not attrs.get('doctor_id'):
+                raise serializers.ValidationError({'doctor_id': 'Required for online appointments.'})
+            if not attrs.get('slot'):
+                raise serializers.ValidationError({'slot': 'Required for online appointments.'})
+            if not attrs.get('patient_email'):
+                raise serializers.ValidationError({'patient_email': 'Required for online appointments.'})
 
         mobile = attrs['mobile_number']
         is_for_self = attrs.get('is_for_self', True)
@@ -316,6 +339,7 @@ class PublicReservationCreateSerializer(serializers.Serializer):
             doctor=doctor,
             date_of_visit=data['date_of_visit'],
             slot=data.get('slot'),
+            is_online=data.get('is_online', False),
         )
 
 

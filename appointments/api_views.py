@@ -282,7 +282,12 @@ def api_reservations(request):
     serializer = ReservationCreateSerializer(data=request.data)
     if serializer.is_valid():
         reservation = serializer.save()
-        return Response(ReservationSerializer(reservation).data, status=status.HTTP_201_CREATED)
+        data = ReservationSerializer(reservation).data
+        if reservation.is_online:
+            data['online_meeting'] = _create_online_meeting_for_reservation(
+                reservation, request.data.get('patient_email', '')
+            )
+        return Response(data, status=status.HTTP_201_CREATED)
     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
@@ -319,7 +324,12 @@ def api_book_reservation(request):
     serializer = PublicReservationCreateSerializer(data=request.data)
     if serializer.is_valid():
         reservation = serializer.save()
-        return Response(ReservationSerializer(reservation).data, status=status.HTTP_201_CREATED)
+        data = ReservationSerializer(reservation).data
+        if reservation.is_online:
+            data['online_meeting'] = _create_online_meeting_for_reservation(
+                reservation, request.data.get('patient_email', '')
+            )
+        return Response(data, status=status.HTTP_201_CREATED)
     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
@@ -447,6 +457,57 @@ def api_public_slots(request):
     })
 
 
+def _create_online_meeting_for_reservation(reservation, patient_email):
+    """
+    Best-effort: creates the Zoom meeting and emails the join link for an online
+    reservation. Never raises — a Zoom/email failure must not undo the reservation,
+    which has already been saved by the time this runs.
+    """
+    import pytz
+    from accounts.models import Configuration
+    from .zoom_service import create_meeting, ZoomAPIError
+    from .email_service import send_online_consultation_email
+
+    config = Configuration.objects.first()
+    duration_minutes = config.slot_interval if config else 30
+
+    start_naive = datetime.combine(reservation.date_of_visit, reservation.slot)
+    end_naive   = start_naive + timedelta(minutes=duration_minutes)
+
+    cairo_tz    = pytz.timezone('Africa/Cairo')
+    start_local = cairo_tz.localize(start_naive)
+    end_local   = cairo_tz.localize(end_naive)
+
+    doctor_name  = reservation.doctor.user.name
+    patient_name = reservation.patient.full_name
+
+    try:
+        meeting = create_meeting(
+            topic=f'Online Consultation – {doctor_name} / {patient_name}',
+            start_time=start_naive.strftime('%Y-%m-%dT%H:%M:%S'),
+            duration_minutes=duration_minutes,
+        )
+    except ZoomAPIError as e:
+        return {'meeting_created': False, 'error': str(e)}
+
+    result = {
+        'meeting_created': True,
+        'join_url': meeting.get('join_url'),
+        'password': meeting.get('password'),
+    }
+
+    result['email_sent'] = bool(patient_email) and send_online_consultation_email(
+        patient_email=patient_email,
+        patient_name=patient_name,
+        doctor_name=doctor_name,
+        start_local=start_local,
+        end_local=end_local,
+        join_url=result['join_url'],
+        password=result['password'],
+    )
+    return result
+
+
 @api_view(['POST'])
 @permission_classes([AllowAny])
 def api_public_book_reservation(request):
@@ -457,7 +518,12 @@ def api_public_book_reservation(request):
     serializer = PublicReservationCreateSerializer(data=request.data)
     if serializer.is_valid():
         reservation = serializer.save()
-        return Response(ReservationSerializer(reservation).data, status=status.HTTP_201_CREATED)
+        data = ReservationSerializer(reservation).data
+        if reservation.is_online:
+            data['online_meeting'] = _create_online_meeting_for_reservation(
+                reservation, request.data.get('patient_email', '')
+            )
+        return Response(data, status=status.HTTP_201_CREATED)
     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
