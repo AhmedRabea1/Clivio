@@ -7,6 +7,30 @@ from .models import (
 )
 
 
+class OnlineReservationSerializer(serializers.Serializer):
+    patient_email  = serializers.EmailField()
+    patient_name   = serializers.CharField(max_length=255)
+    doctor_name    = serializers.CharField(max_length=255)
+    start_datetime = serializers.CharField()
+    end_datetime   = serializers.CharField()
+
+    def validate(self, data):
+        from datetime import datetime
+        fmt = '%Y-%m-%dT%H:%M:%S'
+        try:
+            start = datetime.strptime(data['start_datetime'], fmt)
+            end   = datetime.strptime(data['end_datetime'], fmt)
+        except ValueError:
+            raise serializers.ValidationError(
+                'start_datetime and end_datetime must be ISO 8601 (YYYY-MM-DDTHH:MM:SS), local Cairo time.'
+            )
+        if end <= start:
+            raise serializers.ValidationError('end_datetime must be after start_datetime.')
+        data['start_dt'] = start
+        data['end_dt'] = end
+        return data
+
+
 class ReservationAttachmentSerializer(serializers.ModelSerializer):
     file_url         = serializers.SerializerMethodField()
     file_name        = serializers.SerializerMethodField()

@@ -24,6 +24,7 @@ from .serializers import (
     PublicReservationCreateSerializer, ReservationSerializer, ReservationUpdateSerializer,
     PatientSerializer, PatientCreateSerializer, ReservationCreateSerializer,
     ReservationAttachmentSerializer, DermaFaceMappingSerializer, DermaBodyMappingSerializer,
+    OnlineReservationSerializer,
 )
 
 
@@ -458,6 +459,61 @@ def api_public_book_reservation(request):
         reservation = serializer.save()
         return Response(ReservationSerializer(reservation).data, status=status.HTTP_201_CREATED)
     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def api_online_reservation(request):
+    """
+    POST /api/reservations/online/
+    Creates a Zoom meeting for an online consultation and emails the patient the join link.
+    """
+    import pytz
+    from .zoom_service import create_meeting, ZoomAPIError
+    from .email_service import send_online_consultation_email
+
+    serializer = OnlineReservationSerializer(data=request.data)
+    if not serializer.is_valid():
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    data = serializer.validated_data
+    cairo_tz = pytz.timezone('Africa/Cairo')
+    start_local = cairo_tz.localize(data['start_dt'])
+    end_local   = cairo_tz.localize(data['end_dt'])
+    duration_minutes = int((end_local - start_local).total_seconds() // 60)
+
+    topic = f"Online Consultation – {data['doctor_name']} / {data['patient_name']}"
+
+    try:
+        meeting = create_meeting(
+            topic=topic,
+            start_time=data['start_datetime'],
+            duration_minutes=duration_minutes,
+        )
+    except ZoomAPIError as e:
+        return Response({'error': str(e)}, status=status.HTTP_502_BAD_GATEWAY)
+
+    result = {
+        'meeting_id':     str(meeting.get('id')),
+        'join_url':       meeting.get('join_url'),
+        'password':       meeting.get('password'),
+        'start_datetime': data['start_datetime'],
+        'end_datetime':   data['end_datetime'],
+    }
+
+    email_sent = send_online_consultation_email(
+        patient_email=data['patient_email'],
+        patient_name=data['patient_name'],
+        doctor_name=data['doctor_name'],
+        start_local=start_local,
+        end_local=end_local,
+        join_url=result['join_url'],
+        password=result['password'],
+    )
+    if not email_sent:
+        result['warning'] = 'Meeting created, but the confirmation email could not be sent.'
+
+    return Response(result, status=status.HTTP_201_CREATED)
 
 
 @api_view(['GET'])

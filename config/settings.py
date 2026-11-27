@@ -181,10 +181,22 @@ SIMPLE_JWT = {
 CORS_ALLOW_ALL_ORIGINS = True
 CORS_ALLOW_CREDENTIALS = True
 
-# ─── Email (console for dev, configure SMTP in production) ────────────────────
-EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
-DEFAULT_FROM_EMAIL = 'noreply@clivio.com'
-FRONTEND_URL = os.environ.get('FRONTEND_URL', 'http://localhost:3000')
+# ─── Email (console backend for dev; switch EMAIL_BACKEND to smtp once a real ─
+# mailbox is ready — no code changes needed, just the .env values) ───────────
+EMAIL_BACKEND       = os.environ.get('EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend')
+EMAIL_HOST          = os.environ.get('EMAIL_HOST', '')
+EMAIL_PORT          = int(os.environ.get('EMAIL_PORT', 587))
+EMAIL_HOST_USER     = os.environ.get('EMAIL_HOST_USER', '')
+EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
+EMAIL_USE_TLS       = os.environ.get('EMAIL_USE_TLS', 'True') == 'True'
+EMAIL_USE_SSL       = os.environ.get('EMAIL_USE_SSL', 'False') == 'True'
+DEFAULT_FROM_EMAIL  = os.environ.get('FROM_EMAIL', 'noreply@clivio.com')
+FRONTEND_URL        = os.environ.get('FRONTEND_URL', 'http://localhost:3000')
+
+# ─── Zoom Server-to-Server OAuth ───────────────────────────────────────────────
+ZOOM_ACCOUNT_ID     = os.environ.get('ZOOM_ACCOUNT_ID', '')
+ZOOM_CLIENT_ID      = os.environ.get('ZOOM_CLIENT_ID', '')
+ZOOM_CLIENT_SECRET  = os.environ.get('ZOOM_CLIENT_SECRET', '')
 
 # ─── WhySMS ───────────────────────────────────────────────────────────────────
 WHYSMS_API_TOKEN = os.environ.get('WHYSMS_API_TOKEN')
