@@ -496,6 +496,11 @@ def _create_online_meeting_for_reservation(reservation, patient_email):
         'password': meeting.get('password'),
     }
 
+    reservation.zoom_meeting_id = str(meeting.get('id') or '')
+    reservation.zoom_join_url   = result['join_url'] or ''
+    reservation.zoom_password   = result['password'] or ''
+    reservation.save(update_fields=['zoom_meeting_id', 'zoom_join_url', 'zoom_password'])
+
     result['email_sent'] = bool(patient_email) and send_online_consultation_email(
         patient_email=patient_email,
         patient_name=patient_name,

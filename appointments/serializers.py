@@ -114,7 +114,7 @@ class ReservationSerializer(serializers.ModelSerializer):
         fields = (
             'id', 'patient_id', 'patient_name', 'patient_mobile', 'branch_name',
             'doctor_id', 'doctor_name', 'appointment_number', 'date_of_visit', 'slot', 'status',
-            'arrival_date', 'must_pay', 'is_online', 'created_at',
+            'arrival_date', 'must_pay', 'is_online', 'zoom_join_url', 'zoom_password', 'created_at',
         )
 
     def get_appointment_number(self, obj):

@@ -71,6 +71,9 @@ class Reservation(models.Model):
     arrival_date     = models.DateTimeField(null=True, blank=True)
     is_examination   = models.BooleanField(default=False)
     is_online        = models.BooleanField(default=False)
+    zoom_meeting_id  = models.CharField(max_length=50, blank=True, default='')
+    zoom_join_url    = models.URLField(max_length=500, blank=True, default='')
+    zoom_password    = models.CharField(max_length=50, blank=True, default='')
     discount         = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     general_services      = models.ManyToManyField(
         'accounts.GeneralService', blank=True, related_name='reservations'
