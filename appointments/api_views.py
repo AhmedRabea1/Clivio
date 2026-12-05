@@ -2174,9 +2174,9 @@ def api_reservation_pricing(request):
             'total':        str(gs_price),
         })
 
-    grand_total       = sum(Decimal(i['total']) for i in items)
-    grand_clinic_fees = sum(Decimal(i['clinic_fees']) for i in items if i.get('clinic_fees') is not None)
-    grand_doctor_fees = sum(Decimal(i['doctor_fees']) for i in items if i.get('doctor_fees') is not None)
+    grand_total       = sum((Decimal(i['total']) for i in items), Decimal('0'))
+    grand_clinic_fees = sum((Decimal(i['clinic_fees']) for i in items if i.get('clinic_fees') is not None), Decimal('0'))
+    grand_doctor_fees = sum((Decimal(i['doctor_fees']) for i in items if i.get('doctor_fees') is not None), Decimal('0'))
 
     return Response({
         'items':             items,
