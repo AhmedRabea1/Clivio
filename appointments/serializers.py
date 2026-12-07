@@ -84,13 +84,14 @@ class ReservationSerializer(serializers.ModelSerializer):
     doctor_name        = serializers.CharField(source='doctor.user.name', read_only=True, default=None)
     appointment_number = serializers.SerializerMethodField()
     must_pay           = serializers.SerializerMethodField()
+    services_used      = serializers.SerializerMethodField()
 
     class Meta:
         model = Reservation
         fields = (
             'id', 'patient_id', 'patient_name', 'patient_mobile', 'branch_name',
             'doctor_id', 'doctor_name', 'appointment_number', 'date_of_visit', 'slot', 'status',
-            'arrival_date', 'must_pay', 'created_at',
+            'arrival_date', 'must_pay', 'services_used', 'created_at',
         )
 
     def get_appointment_number(self, obj):
@@ -101,6 +102,10 @@ class ReservationSerializer(serializers.ModelSerializer):
 
     def get_patient_name(self, obj):
         return obj.patient.full_name if obj.patient else None
+
+    def get_services_used(self, obj):
+        names = self.context.get('service_names', {}).get(obj.id, [])
+        return ', '.join(names)
 
 
 class ReservationUpdateSerializer(serializers.Serializer):

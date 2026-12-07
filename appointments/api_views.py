@@ -199,6 +199,35 @@ def api_patient_detail(request, pk):
 
 # ─── Reservation endpoints ────────────────────────────────────────────────────
 
+def _reservation_service_names_map(reservation_ids):
+    """
+    Maps reservation_id -> comma-free ordered, de-duplicated list of service/general
+    service names used on that reservation (general_services M2M plus any derma
+    face/body mapping zone services), for display purposes (e.g. a comma-joined
+    "services used" column on the reservations list).
+    """
+    from accounts.models import GeneralService
+
+    names_by_reservation = {rid: [] for rid in reservation_ids}
+
+    gs_pairs = GeneralService.objects.filter(
+        reservations__id__in=reservation_ids
+    ).values_list('reservations__id', 'name')
+    face_pairs = DermaFaceMappingZoneService.objects.filter(
+        zone__mapping__reservation_id__in=reservation_ids, service__isnull=False,
+    ).values_list('zone__mapping__reservation_id', 'service__name')
+    body_pairs = DermaBodyMappingZoneService.objects.filter(
+        zone__mapping__reservation_id__in=reservation_ids, service__isnull=False,
+    ).values_list('zone__mapping__reservation_id', 'service__name')
+
+    for reservation_id, name in list(gs_pairs) + list(face_pairs) + list(body_pairs):
+        names = names_by_reservation.setdefault(reservation_id, [])
+        if name not in names:
+            names.append(name)
+
+    return names_by_reservation
+
+
 @api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticated])
 def api_reservations(request):
@@ -271,10 +300,13 @@ def api_reservations(request):
         for res_patient_id, direct_patient_id in unpaid_pairs:
             unpaid_patient_ids.add(res_patient_id or direct_patient_id)
 
+        service_names = _reservation_service_names_map([r.id for r in page])
+
         return paginator.get_paginated_response(
             ReservationSerializer(page, many=True, context={
                 'appointment_numbers': appointment_numbers,
                 'unpaid_patient_ids':  unpaid_patient_ids,
+                'service_names':       service_names,
             }).data
         )
 
@@ -299,7 +331,10 @@ def api_reservation_detail(request, pk):
         return Response({'error': 'Reservation not found.'}, status=status.HTTP_404_NOT_FOUND)
 
     if request.method == 'GET':
-        return Response(ReservationSerializer(reservation).data)
+        service_names = _reservation_service_names_map([reservation.id])
+        return Response(ReservationSerializer(reservation, context={
+            'service_names': service_names,
+        }).data)
 
     if request.method == 'DELETE':
         reservation.delete()
